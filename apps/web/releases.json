@@ -1,0 +1,13 @@
+{
+  "version": "0.1.0",
+  "releaseNotesUrl": null,
+  "sourceUrl": null,
+  "windows": {
+    "exe": { "url": null, "file": "TOVI_0.1.0_x64-setup.exe", "bytes": null, "sha256": null },
+    "msi": { "url": null, "file": "TOVI_0.1.0_x64_en-US.msi", "bytes": null, "sha256": null }
+  },
+  "android": {
+    "playUrl": null,
+    "apk": { "url": null, "file": "tovi-0.1.0.apk", "bytes": null, "sha256": null }
+  }
+}
