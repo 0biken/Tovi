@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import { Check, Copy, FolderOpen } from "lucide-react";
 import { api } from "../api";
+import { shortId } from "../format";
+import { Button, ErrorNote, GroupLabel, PageHeader, Switch, stagger } from "../components/ui";
 
 export default function SettingsPage() {
   const [me, setMe] = useState<{ device_id: string; device_name: string } | null>(null);
@@ -49,65 +52,56 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="mb-6 text-xl font-semibold">Settings</h1>
-      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
+      <PageHeader title="Settings" description="How this computer receives files and shows up to others." />
+      {error && <ErrorNote>{error}</ErrorNote>}
 
-      <section className="mb-4 rounded-xl border border-tovi-border bg-tovi-panel p-5">
-        <h2 className="text-sm font-semibold text-slate-200">Receive folder</h2>
-        <p className="mt-1 text-sm text-slate-400">Files from other devices are saved here.</p>
-        <div className="mt-3 flex items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-lg bg-tovi-dark px-3 py-2 text-sm text-slate-300">
-            {folder || "…"}
-          </code>
-          <button
-            onClick={chooseFolder}
-            className="shrink-0 rounded-lg bg-tovi-border px-4 py-2 text-sm text-slate-100 hover:bg-slate-600"
-          >
-            Change…
-          </button>
+      <section className="enter mb-8" style={stagger(1)}>
+        <GroupLabel>Receiving</GroupLabel>
+        <div className="panel divide-y divide-white/[0.05]">
+          <div className="p-5">
+            <h3 className="text-[14.5px] font-medium text-white">Receive folder</h3>
+            <p className="mt-1 text-[13.5px] text-slate-500">Files from other devices are saved here.</p>
+            <div className="mt-4 flex items-center gap-2.5">
+              <code className="selectable min-w-0 flex-1 truncate rounded-[10px] bg-black/30 px-3.5 py-2 font-mono text-[12.5px] leading-5 text-slate-300 ring-1 ring-inset ring-white/[0.06]">
+                {folder || "…"}
+              </code>
+              <Button icon={FolderOpen} onClick={chooseFolder}>
+                Change
+              </Button>
+            </div>
+          </div>
+          <div className="flex items-start justify-between gap-8 p-5">
+            <div>
+              <h3 id="auto-accept-label" className="text-[14.5px] font-medium text-white">
+                Accept files from paired devices automatically
+              </h3>
+              <p className="mt-1 text-[13.5px] leading-relaxed text-slate-500">
+                When off, you'll be asked before each file is saved. New devices always need your approval to pair.
+              </p>
+            </div>
+            <Switch checked={autoAccept} onChange={toggleAutoAccept} labelledBy="auto-accept-label" />
+          </div>
         </div>
       </section>
 
-      <section className="mb-4 flex items-start justify-between gap-6 rounded-xl border border-tovi-border bg-tovi-panel p-5">
-        <div>
-          <h2 id="auto-accept-label" className="text-sm font-semibold text-slate-200">
-            Accept files from paired devices automatically
-          </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            When off, you'll be asked before each file is saved. New devices always need your
-            approval to pair.
-          </p>
-        </div>
-        <button
-          role="switch"
-          aria-checked={autoAccept}
-          aria-labelledby="auto-accept-label"
-          onClick={toggleAutoAccept}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-            autoAccept ? "bg-tovi-blue" : "bg-tovi-border"
-          }`}
-        >
-          <span
-            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
-              autoAccept ? "left-[22px]" : "left-0.5"
-            }`}
-          />
-        </button>
-      </section>
-
-      <section className="rounded-xl border border-tovi-border bg-tovi-panel p-5">
-        <h2 className="text-sm font-semibold text-slate-200">This device</h2>
-        <p className="mt-1 text-sm text-slate-300">{me?.device_name ?? "…"}</p>
-        <div className="mt-3 flex items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-lg bg-tovi-dark px-3 py-2 text-xs text-slate-400">
-            {me?.device_id ?? "…"}
-          </code>
-          <button
-            onClick={copyId}
-            className="shrink-0 rounded-lg bg-tovi-border px-4 py-2 text-sm text-slate-100 hover:bg-slate-600"
-          >
-            {copied ? "Copied" : "Copy ID"}
-          </button>
+      <section className="enter" style={stagger(2)}>
+        <GroupLabel>This device</GroupLabel>
+        <div className="panel divide-y divide-white/[0.05]">
+          <div className="flex items-center justify-between gap-6 p-5">
+            <span className="text-[13.5px] text-slate-500">Name</span>
+            <span className="selectable truncate text-[14px] font-medium text-white">{me?.device_name ?? "…"}</span>
+          </div>
+          <div className="flex items-center justify-between gap-6 p-5">
+            <span className="text-[13.5px] text-slate-500">Device ID</span>
+            <span className="flex min-w-0 items-center gap-3">
+              <code className="selectable truncate font-mono text-[12.5px] text-slate-300" title={me?.device_id}>
+                {me ? `${shortId(me.device_id)}…${me.device_id.slice(-4)}` : "…"}
+              </code>
+              <Button size="sm" icon={copied ? Check : Copy} onClick={copyId} disabled={!me}>
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </span>
+          </div>
         </div>
       </section>
     </div>

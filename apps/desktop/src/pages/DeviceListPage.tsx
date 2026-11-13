@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ArrowUpRight, Plus, QrCode, Radar, Trash2 } from "lucide-react";
 import { api, Device, subscribe } from "../api";
-import { platformIcon, timeAgo } from "../format";
+import { timeAgo } from "../format";
+import PlatformIcon, { platformName } from "../components/PlatformIcon";
+import { Button, EmptyState, ErrorNote, PageHeader, stagger } from "../components/ui";
 
 export default function DeviceListPage() {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -42,67 +45,84 @@ export default function DeviceListPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Devices</h1>
-        <button
-          onClick={() => navigate("/pair")}
-          className="rounded-lg bg-tovi-panel px-4 py-2 text-sm text-slate-300 hover:bg-tovi-border transition-colors"
-        >
-          Pair a device
-        </button>
-      </div>
+      <PageHeader
+        title="Devices"
+        description="Paired devices on your network. Send to any of them in one click."
+        actions={
+          devices.length > 0 && (
+            <Button icon={Plus} onClick={() => navigate("/pair")}>
+              Pair a device
+            </Button>
+          )
+        }
+      />
 
-      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
 
-      {loading ? (
-        <p className="text-slate-400">Loading…</p>
-      ) : devices.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 pt-20 text-slate-400">
-          <span className="text-5xl">📡</span>
-          <p className="text-lg">No paired devices yet</p>
-          <p className="text-sm">Pair once with a QR code; after that it's one click.</p>
-          <button
-            onClick={() => navigate("/pair")}
-            className="mt-2 rounded-lg bg-tovi-blue px-6 py-2 text-sm font-medium text-white hover:bg-blue-500 transition-colors"
-          >
-            Connect via QR
-          </button>
-        </div>
+      {/* Nothing until the list arrives: local IPC answers faster than a loading line could be read */}
+      {loading ? null : devices.length === 0 ? (
+        <EmptyState
+          icon={Radar}
+          title="No paired devices yet"
+          description="Pair once with a QR code. After that, sending is a single click."
+          action={
+            <Button variant="primary" size="lg" icon={QrCode} onClick={() => navigate("/pair")}>
+              Pair a device
+            </Button>
+          }
+        />
       ) : (
-        <ul className="space-y-3">
-          {devices.map((device) => (
-            <li
-              key={device.id}
-              className="flex items-center gap-4 rounded-xl border border-tovi-border bg-tovi-panel px-5 py-4"
-            >
-              <span className="text-3xl">{platformIcon(device.platform)}</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-slate-100">{device.name}</p>
-                <p className="text-sm text-slate-400">
-                  {device.platform}
-                  {device.last_seen ? ` · seen ${timeAgo(device.last_seen)}` : ""}
-                  {device.address ? ` · ${device.address}` : ""}
-                </p>
-              </div>
-              <button
-                onClick={() => forget(device)}
-                onBlur={() => setConfirming(null)}
-                className={`rounded-lg px-3 py-2 text-sm transition-colors ${
-                  confirming === device.id
-                    ? "bg-red-600 text-white hover:bg-red-500"
-                    : "text-slate-400 hover:bg-tovi-border hover:text-slate-100"
-                }`}
+        <ul className="grid gap-3 lg:grid-cols-2">
+          {devices.map((device, i) => {
+            const armed = confirming === device.id;
+            return (
+              <li
+                key={device.id}
+                style={stagger(i)}
+                className="panel enter group flex flex-col gap-5 p-5 transition-[box-shadow,background-color] duration-200 hover:bg-white/[0.04] hover:ring-white/[0.11]"
               >
-                {confirming === device.id ? "Click to confirm" : "Forget"}
-              </button>
-              <button
-                onClick={() => navigate(`/send/${device.id}`)}
-                className="rounded-lg bg-tovi-blue px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 transition-colors"
-              >
-                Send
-              </button>
-            </li>
-          ))}
+                <div className="flex items-start gap-4">
+                  <PlatformIcon platform={device.platform} size={44} />
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <p className="truncate text-[15.5px] font-medium text-white">{device.name}</p>
+                    <p className="mt-0.5 truncate text-[13px] text-slate-500">
+                      {platformName(device.platform)}
+                      {device.last_seen ? ` · seen ${timeAgo(device.last_seen)}` : " · not seen yet"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {device.address ? (
+                    <span className="selectable min-w-0 flex-1 truncate font-mono text-[12px] text-slate-500">
+                      {device.address}
+                    </span>
+                  ) : (
+                    <span className="flex-1" />
+                  )}
+                  {/* Two-step forget with a fixed width, so arming it doesn't shift the row */}
+                  <Button
+                    size="sm"
+                    variant={armed ? "danger" : "ghost"}
+                    icon={Trash2}
+                    onClick={() => forget(device)}
+                    onBlur={() => setConfirming(null)}
+                    className="w-[96px]"
+                    aria-label={armed ? `Confirm forgetting ${device.name}` : `Forget ${device.name}`}
+                  >
+                    {armed ? "Confirm" : "Forget"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon={ArrowUpRight}
+                    onClick={() => navigate(`/send/${device.id}`)}
+                  >
+                    Send
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CircleAlert, CircleCheck, FileDown, X } from "lucide-react";
 import { api, subscribe } from "../api";
-import { formatBytes, platformIcon, shortId } from "../format";
+import { formatBytes, shortId } from "../format";
+import PlatformIcon, { platformName } from "./PlatformIcon";
+import { Button, IconTile } from "./ui";
 
 /** Something waiting for the user's yes / no */
 type Request =
@@ -19,7 +22,7 @@ type Request =
       fileSize: number;
     };
 
-interface Toast {
+interface ToastData {
   id: number;
   text: string;
   tone: "ok" | "error";
@@ -33,13 +36,11 @@ let nextToast = 1;
  */
 export default function Prompts() {
   const [requests, setRequests] = useState<Request[]>([]);
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [toasts, setToasts] = useState<ToastData[]>([]);
 
-  const toast = (text: string, tone: Toast["tone"] = "ok") => {
-    const id = nextToast++;
-    setToasts((t) => [...t, { id, text, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000);
-  };
+  const toast = (text: string, tone: ToastData["tone"] = "ok") =>
+    setToasts((t) => [...t, { id: nextToast++, text, tone }]);
+  const removeToast = (id: number) => setToasts((t) => t.filter((x) => x.id !== id));
   const dismiss = (requestId: number) =>
     setRequests((r) => r.filter((x) => x.requestId !== requestId));
 
@@ -99,72 +100,124 @@ export default function Prompts() {
   return (
     <>
       {current && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60">
+        <div className="overlay-in fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-6 backdrop-blur-[6px]">
           <div
+            // A new request remounts the dialog, so it animates in and autoFocus applies again
+            key={current.requestId}
             role="dialog"
             aria-modal="true"
             aria-labelledby="prompt-title"
-            className="w-full max-w-sm rounded-2xl border border-tovi-border bg-tovi-panel p-6 shadow-2xl"
+            className="dialog-in w-full max-w-[380px] rounded-[22px] bg-[#0E1420]/95 p-6 shadow-float"
           >
             {current.kind === "pairing" ? (
               <>
-                <p className="text-4xl">{platformIcon(current.platform)}</p>
-                <h2 id="prompt-title" className="mt-3 text-lg font-semibold">
+                <PlatformIcon platform={current.platform} size={48} />
+                <h2 id="prompt-title" className="mt-5 text-[19px] font-semibold tracking-[-0.01em] text-white">
                   {current.deviceName} wants to pair
                 </h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  {current.platform} · Device ID {shortId(current.deviceId)}
-                </p>
-                <p className="mt-3 text-sm text-slate-300">
+                <p className="mt-2 text-[14px] leading-relaxed text-slate-400">
                   Only allow devices you recognise. Once paired, it can send you files.
                 </p>
+                <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-xl bg-white/[0.035] px-4 py-3 text-[13px] ring-1 ring-inset ring-white/[0.06]">
+                  <dt className="text-slate-500">Platform</dt>
+                  <dd className="text-slate-200">{platformName(current.platform)}</dd>
+                  <dt className="text-slate-500">Device ID</dt>
+                  <dd className="selectable font-mono text-[12.5px] text-slate-200">{shortId(current.deviceId)}</dd>
+                </dl>
               </>
             ) : (
               <>
-                <p className="text-4xl">📥</p>
-                <h2 id="prompt-title" className="mt-3 text-lg font-semibold">
+                <IconTile icon={FileDown} size={48} tone="blue" />
+                <h2 id="prompt-title" className="mt-5 text-[19px] font-semibold tracking-[-0.01em] text-white">
                   {current.deviceName} wants to send a file
                 </h2>
-                <p className="mt-1 truncate text-sm text-slate-300">{current.fileName}</p>
-                <p className="text-sm text-slate-400">{formatBytes(current.fileSize)}</p>
+                <div className="mt-5 rounded-xl bg-white/[0.035] px-4 py-3 ring-1 ring-inset ring-white/[0.06]">
+                  <p className="selectable truncate text-[14px] font-medium text-slate-100">{current.fileName}</p>
+                  <p className="mt-0.5 text-[13px] tabular-nums text-slate-500">{formatBytes(current.fileSize)}</p>
+                </div>
               </>
             )}
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={() => answer(current, false)}
-                className="rounded-lg px-4 py-2 text-sm text-slate-300 hover:bg-tovi-border"
-              >
+            {/* Pairing focuses Cancel, so a stray Enter never pairs an unknown device */}
+            <div className="mt-6 grid grid-cols-2 gap-2.5">
+              <Button size="lg" autoFocus={current.kind === "pairing"} onClick={() => answer(current, false)}>
                 {current.kind === "pairing" ? "Cancel" : "Decline"}
-              </button>
-              <button
-                autoFocus
+              </Button>
+              <Button
+                size="lg"
+                variant="primary"
+                autoFocus={current.kind === "file"}
                 onClick={() => answer(current, true)}
-                className="rounded-lg bg-tovi-blue px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
               >
                 {current.kind === "pairing" ? "Allow" : "Accept"}
-              </button>
+              </Button>
             </div>
             {requests.length > 1 && (
-              <p className="mt-3 text-xs text-slate-500">{requests.length - 1} more waiting</p>
+              <p className="mt-4 text-center text-[12.5px] text-slate-500">{requests.length - 1} more waiting</p>
             )}
           </div>
         </div>
       )}
 
-      <div className="fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2" aria-live="polite">
+      <div className="fixed bottom-5 right-5 z-50 flex w-[340px] flex-col gap-2" aria-live="polite">
         {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`rounded-lg border px-4 py-3 text-sm shadow-lg ${
-              t.tone === "ok"
-                ? "border-tovi-border bg-tovi-panel text-slate-100"
-                : "border-red-900 bg-red-950 text-red-100"
-            }`}
-          >
-            {t.text}
-          </div>
+          <Toast key={t.id} toast={t} onGone={() => removeToast(t.id)} />
         ))}
       </div>
     </>
+  );
+}
+
+/** One toast: stays longer for errors, pauses while hovered, click to dismiss, animates out */
+function Toast({ toast, onGone }: { toast: ToastData; onGone: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  const remaining = useRef(toast.tone === "error" ? 8000 : 5000);
+  const started = useRef(0);
+  const timer = useRef<number>();
+
+  const start = () => {
+    started.current = Date.now();
+    timer.current = window.setTimeout(() => setLeaving(true), remaining.current);
+  };
+  const pause = () => {
+    window.clearTimeout(timer.current);
+    remaining.current -= Date.now() - started.current;
+  };
+
+  useEffect(() => {
+    start();
+    // Hidden window: hold the timer so a toast isn't missed
+    const onVisibility = () => (document.hidden ? pause() : start());
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearTimeout(timer.current);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+    // Runs once per toast
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const ok = toast.tone === "ok";
+  return (
+    <div
+      role={ok ? "status" : "alert"}
+      onMouseEnter={pause}
+      onMouseLeave={start}
+      onAnimationEnd={() => leaving && onGone()}
+      className={`${leaving ? "toast-out" : "toast-in"} group flex items-start gap-3 rounded-2xl bg-[#0E1420]/95 py-3 pl-4 pr-2 text-[13.5px] shadow-float backdrop-blur-md`}
+    >
+      {ok ? (
+        <CircleCheck size={18} strokeWidth={2} className="mt-px shrink-0 text-emerald-400" aria-hidden="true" />
+      ) : (
+        <CircleAlert size={18} strokeWidth={2} className="mt-px shrink-0 text-red-400" aria-hidden="true" />
+      )}
+      <p className="selectable min-w-0 flex-1 leading-snug text-slate-200">{toast.text}</p>
+      <button
+        onClick={() => setLeaving(true)}
+        aria-label="Dismiss"
+        className="pressable -my-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-white/[0.06] hover:text-slate-200"
+      >
+        <X size={14} strokeWidth={2} aria-hidden="true" />
+      </button>
+    </div>
   );
 }

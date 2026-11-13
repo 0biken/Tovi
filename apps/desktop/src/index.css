@@ -1,3 +1,6 @@
+@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/jetbrains-mono";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,6 +8,112 @@
 :root { color-scheme: dark; }
 
 body {
-  @apply bg-tovi-dark text-slate-100 font-sans antialiased;
+  @apply bg-tovi-ink font-sans text-[14px] text-slate-200 antialiased;
   user-select: none;
+  /* Ambient depth: a cool wash from the top left, a fainter one from the bottom right */
+  background-image:
+    radial-gradient(1100px 620px at -5% -15%, rgba(59, 130, 246, 0.13), transparent 60%),
+    radial-gradient(900px 520px at 105% 115%, rgba(56, 189, 248, 0.06), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Film grain over everything, so the dark fields read as material rather than flat fill */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Text people may want to copy: file names, paths, IDs, errors */
+.selectable { user-select: text; }
+
+/* Keyboard focus is always visible; the outline follows each element's rounded corners */
+:focus-visible {
+  outline: 2px solid theme("colors.tovi.blue");
+  outline-offset: 2px;
+}
+
+::selection { background: rgba(59, 130, 246, 0.35); }
+
+/* Quiet scrollbars that match the panels */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.16);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: rgba(148, 163, 184, 0.28); }
+::-webkit-scrollbar-track { background: transparent; }
+
+@layer components {
+  /* Anything pressable: colour changes plus a small press-in, so a click is felt */
+  .pressable {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .pressable:active { transform: scale(0.97); }
+  .pressable:disabled { transform: none; }
+
+  /* Glass panel: translucent fill, hairline ring, faint top highlight */
+  .panel {
+    @apply rounded-2xl bg-white/[0.028] shadow-panel ring-1 ring-inset ring-white/[0.07];
+  }
+
+  /* Entrance for list items and page content; stagger with style={{"--i": n}} */
+  .enter {
+    animation: enter 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    animation-delay: calc(min(var(--i, 0), 8) * 35ms);
+  }
+  /* Swapping one view for another: a short blur bridges the two states */
+  .swap-in { animation: swap-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+  .overlay-in { animation: fade-in 200ms ease-out both; }
+  .dialog-in { animation: dialog-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+  .toast-in { animation: toast-in 260ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+  .toast-out { animation: toast-out 160ms ease-in both; }
+
+  /* Constant motion while files hover over the drop zone */
+  .marching { animation: march 600ms linear infinite; }
+
+  /* Soft pulse on the "ready" dot */
+  .pulse-dot { animation: pulse-dot 2.4s ease-out infinite; }
+}
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes swap-in {
+  from { opacity: 0; filter: blur(4px); transform: scale(0.985); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+@keyframes march {
+  to { stroke-dashoffset: -28; }
+}
+@keyframes pulse-dot {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5); }
+  70%, 100% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+}
+
+/* Reduced motion: keep fades that explain a change, drop movement and loops */
+@media (prefers-reduced-motion: reduce) {
+  .pressable:active { transform: none; }
+  .enter, .swap-in, .overlay-in, .dialog-in, .toast-in, .toast-out { animation-name: fade-in; }
+  .toast-out { animation-direction: reverse; }
+  .marching, .pulse-dot { animation: none; }
 }
