@@ -5,11 +5,15 @@ import { formatBytes, shortId } from "../format";
 import PlatformIcon, { platformName } from "./PlatformIcon";
 import { Button, IconTile } from "./ui";
 
-/** Something waiting for the user's yes / no */
+/** How long the core waits for an answer before declining (tovi-core `APPROVAL_TIMEOUT`) */
+const REQUEST_TIMEOUT_MS = 60_000;
+
+/** Something waiting for the user's yes / no; `arrivedAt` drives its countdown */
 type Request =
   | {
       kind: "pairing";
       requestId: number;
+      arrivedAt: number;
       deviceId: string;
       deviceName: string;
       platform: string;
@@ -17,6 +21,7 @@ type Request =
   | {
       kind: "file";
       requestId: number;
+      arrivedAt: number;
       deviceName: string;
       fileName: string;
       fileSize: number;
@@ -37,6 +42,12 @@ let nextToast = 1;
 export default function Prompts() {
   const [requests, setRequests] = useState<Request[]>([]);
   const [toasts, setToasts] = useState<ToastData[]>([]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  /** Where focus was before the first request opened the dialog; restored when it closes */
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const rememberFocus = () => {
+    if (!dialogRef.current) returnFocus.current = document.activeElement as HTMLElement | null;
+  };
 
   const toast = (text: string, tone: ToastData["tone"] = "ok") =>
     setToasts((t) => [...t, { id: nextToast++, text, tone }]);
@@ -46,30 +57,34 @@ export default function Prompts() {
 
   useEffect(() => {
     const stops = [
-      subscribe("pairing:request", (e) =>
+      subscribe("pairing:request", (e) => {
+        rememberFocus();
         setRequests((r) => [
           ...r,
           {
             kind: "pairing",
             requestId: e.request_id,
+            arrivedAt: Date.now(),
             deviceId: e.device_id,
             deviceName: e.device_name,
             platform: e.platform,
           },
-        ]),
-      ),
-      subscribe("transfer:incoming", (e) =>
+        ]);
+      }),
+      subscribe("transfer:incoming", (e) => {
+        rememberFocus();
         setRequests((r) => [
           ...r,
           {
             kind: "file",
             requestId: e.request_id,
+            arrivedAt: Date.now(),
             deviceName: e.device_name,
             fileName: e.file_name,
             fileSize: e.file_size,
           },
-        ]),
-      ),
+        ]);
+      }),
       subscribe("request:expired", (e) => {
         dismiss(e.request_id);
         toast("No answer in time, so the request was declined", "error");
@@ -96,6 +111,40 @@ export default function Prompts() {
   };
 
   const current = requests[0];
+  const open = current !== undefined;
+  const [now, setNow] = useState(Date.now());
+
+  // Tick the countdown only while a request is showing
+  useEffect(() => {
+    if (!open) return;
+    setNow(Date.now());
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [open]);
+
+  // Give focus back to wherever it was once the last request is answered
+  useEffect(() => {
+    if (open) return;
+    returnFocus.current?.focus?.();
+    returnFocus.current = null;
+  }, [open]);
+
+  /** Keep Tab inside the dialog while it is modal */
+  const trapFocus = (e: React.KeyboardEvent) => {
+    if (e.key !== "Tab" || !dialogRef.current) return;
+    const items = [...dialogRef.current.querySelectorAll<HTMLElement>("button:not(:disabled), [href], input, [tabindex]:not([tabindex='-1'])")];
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  const secondsLeft = current ? Math.max(0, Math.ceil((current.arrivedAt + REQUEST_TIMEOUT_MS - now) / 1000)) : 0;
 
   return (
     <>
@@ -104,6 +153,8 @@ export default function Prompts() {
           <div
             // A new request remounts the dialog, so it animates in and autoFocus applies again
             key={current.requestId}
+            ref={dialogRef}
+            onKeyDown={trapFocus}
             role="dialog"
             aria-modal="true"
             aria-labelledby="prompt-title"
@@ -151,9 +202,11 @@ export default function Prompts() {
                 {current.kind === "pairing" ? "Allow" : "Accept"}
               </Button>
             </div>
-            {requests.length > 1 && (
-              <p className="mt-4 text-center text-[12.5px] text-slate-500">{requests.length - 1} more waiting</p>
-            )}
+            {/* A calm countdown, so the dialog never vanishes unexplained */}
+            <p className="mt-4 text-center text-[12.5px] tabular-nums text-slate-500">
+              Declined automatically in {secondsLeft}s
+              {requests.length > 1 ? ` · ${requests.length - 1} more waiting` : ""}
+            </p>
           </div>
         </div>
       )}

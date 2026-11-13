@@ -1,5 +1,6 @@
 package app.tovi.android.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -65,24 +69,42 @@ fun DevicesScreen(
         }
       }
       items(devices, key = { it.id }) { device ->
-        ListItem(
-          headlineContent = { Text(device.name) },
-          supportingContent = {
-            val seen = device.lastSeen?.let { " · seen ${timeAgo(it.toLong())}" } ?: ""
-            Text(platformLabel(device.platform) + seen)
-          },
-          trailingContent = {
-            Row {
-              IconButton(onClick = { onSend(device.id) }) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send a file to ${device.name}")
+        var menuOpen by remember { mutableStateOf(false) }
+        // The whole row sends: it is the main thing a device is for. Forget sits in the menu,
+        // away from Send, so the destructive action is never one slip away
+        Column(Modifier.animateItem()) {
+          ListItem(
+            headlineContent = { Text(device.name) },
+            supportingContent = {
+              val seen = device.lastSeen?.let { " · seen ${timeAgo(it.toLong())}" } ?: ""
+              Text(platformLabel(device.platform) + seen)
+            },
+            trailingContent = {
+              Row {
+                IconButton(onClick = { onSend(device.id) }) {
+                  Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send a file to ${device.name}")
+                }
+                Box {
+                  IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "More for ${device.name}")
+                  }
+                  DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                      text = { Text("Forget") },
+                      leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                      onClick = {
+                        menuOpen = false
+                        forgetting = device
+                      },
+                    )
+                  }
+                }
               }
-              IconButton(onClick = { forgetting = device }) {
-                Icon(Icons.Default.Delete, contentDescription = "Forget ${device.name}")
-              }
-            }
-          },
-        )
-        HorizontalDivider()
+            },
+            modifier = Modifier.clickable(onClickLabel = "Send a file") { onSend(device.id) },
+          )
+          HorizontalDivider()
+        }
       }
     }
     ExtendedFloatingActionButton(

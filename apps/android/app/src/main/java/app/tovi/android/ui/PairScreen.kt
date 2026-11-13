@@ -8,11 +8,16 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -138,10 +146,31 @@ private fun CameraArea(onScanned: (String) -> Unit, scanning: Boolean) {
   val shape = RoundedCornerShape(16.dp)
   when {
     !hasCamera -> Unit
-    granted ->
+    granted -> {
+      val haptics = LocalHapticFeedback.current
+      // The camera reports the same code on many frames; confirm each code once
+      var lastScanned by remember { mutableStateOf<String?>(null) }
       Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(shape)) {
-        QrScanner(onLink = { if (scanning) onScanned(it) }, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+        QrScanner(
+          onLink = { link ->
+            if (scanning) {
+              if (link != lastScanned) {
+                lastScanned = link
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+              }
+              onScanned(link)
+            }
+          },
+          modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+        )
+        // While pairing, the preview dims so it's clear the scan landed and the camera is done
+        AnimatedVisibility(visible = !scanning, enter = fadeIn(), exit = fadeOut()) {
+          Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+            Text("Code scanned", color = Color.White, style = MaterialTheme.typography.titleMedium)
+          }
+        }
       }
+    }
     else ->
       Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

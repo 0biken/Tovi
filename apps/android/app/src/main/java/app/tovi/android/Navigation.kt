@@ -9,8 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavBackStack
@@ -46,13 +45,13 @@ import app.tovi.android.ui.RequestDialog
 import app.tovi.android.ui.SettingsScreen
 import app.tovi.android.ui.TransfersScreen
 
-private data class TabItem(val tab: Tab, val label: String, val icon: ImageVector)
+private data class TabItem(val tab: Tab, val label: String, val icon: @Composable () -> ImageVector)
 
 private val TABS =
   listOf(
-    TabItem(Devices, "Devices", Icons.Default.Home),
-    TabItem(Transfers, "Transfers", Icons.AutoMirrored.Filled.List),
-    TabItem(SettingsTab, "Settings", Icons.Default.Settings),
+    TabItem(Devices, "Devices") { ImageVector.vectorResource(R.drawable.ic_devices) },
+    TabItem(Transfers, "Transfers") { ImageVector.vectorResource(R.drawable.ic_swap_vert) },
+    TabItem(SettingsTab, "Settings") { Icons.Default.Settings },
   )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,7 +137,7 @@ fun MainNavigation(
             NavigationBarItem(
               selected = current == item.tab,
               onClick = { backStack.showTab(item.tab) },
-              icon = { Icon(item.icon, contentDescription = null) },
+              icon = { Icon(item.icon(), contentDescription = null) },
               label = { Text(item.label) },
             )
           }
@@ -197,8 +196,15 @@ fun MainNavigation(
     )
   }
 
+  // When each request arrived, so its countdown is right even after waiting behind another
+  val arrivals = remember { mutableMapOf<ULong, Long>() }
+  live.requests.forEach { arrivals.getOrPut(it.requestId) { System.currentTimeMillis() } }
+  arrivals.keys.retainAll(live.requests.map { it.requestId }.toSet())
+
   // One request at a time, oldest first
-  live.requests.firstOrNull()?.let { RequestDialog(it, onRespond = viewModel::respond) }
+  live.requests.firstOrNull()?.let {
+    RequestDialog(it, arrivedAt = arrivals.getValue(it.requestId), onRespond = viewModel::respond)
+  }
 }
 
 internal const val UI_PREFS = "tovi_ui"
