@@ -1,7 +1,7 @@
 //! Tauri commands: thin wrappers over `tovi_core::node::Node`.
 //!
-//! Errors reach the frontend as their full message (`{:#}`), since the UI
-//! shows them to the user.
+//! Errors reach the frontend as one plain sentence (`tovi_core::errors`),
+//! since the UI shows them to the user; the full chain goes to the log.
 
 pub mod devices;
 pub mod pairing;
@@ -16,7 +16,7 @@ use tovi_core::transfer::TransferId;
 pub type CommandResult<T> = Result<T, String>;
 
 pub fn message(e: anyhow::Error) -> String {
-    format!("{e:#}")
+    tovi_core::errors::describe(&e)
 }
 
 pub fn parse_device_id(id: &str) -> CommandResult<DeviceId> {

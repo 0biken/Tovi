@@ -54,14 +54,14 @@ class TransferNotificationsTest {
   fun summaryPartial() {
     val batch = listOf(ok("a.txt"), failed("b.txt", "refused"), ok("c.txt"))
     assertEquals(
-      SummaryText("Sent 2 of 3 to Office PC · couldn't send b.txt: refused", null),
+      SummaryText("Sent 2 of 3 to Office PC", "Couldn't send b.txt. refused"),
       summaryText(batch),
     )
   }
 
   @Test
   fun summarySingleFailed() {
-    assertEquals(SummaryText("Couldn't send b.txt: refused", null), summaryText(listOf(failed("b.txt", "refused"))))
+    assertEquals(SummaryText("Couldn't send b.txt", "refused"), summaryText(listOf(failed("b.txt", "refused"))))
   }
 
   @Test

@@ -87,7 +87,7 @@ export default function Prompts() {
       }),
       subscribe("request:expired", (e) => {
         dismiss(e.request_id);
-        toast("No answer in time, so the request was declined", "error");
+        toast("No answer in time, so the request was declined.", "error");
       }),
       subscribe("pairing:done", (e) => toast(`Paired with ${e.device_name}`)),
       subscribe("transfer:finished", (e) => {
@@ -95,9 +95,9 @@ export default function Prompts() {
         if (e.status === "completed") {
           toast(`Saved ${e.file_name} from ${e.device_name}`);
         } else if (e.status === "interrupted") {
-          toast(`${e.file_name} from ${e.device_name} was interrupted; it will resume`, "error");
+          toast(`Receiving ${e.file_name} from ${e.device_name} was interrupted. It will pick up where it left off when sent again.`, "error");
         } else {
-          toast(`Could not receive ${e.file_name}: ${e.error ?? "unknown error"}`, "error");
+          toast(`Couldn't receive ${e.file_name}. ${e.error ?? "Something went wrong. Try again."}`, "error");
         }
       }),
     ];
@@ -107,7 +107,7 @@ export default function Prompts() {
   const answer = async (request: Request, allow: boolean) => {
     dismiss(request.requestId);
     const accepted = await api.respond(request.requestId, allow);
-    if (!accepted) toast("That request had already expired", "error");
+    if (!accepted) toast("That request had already expired.", "error");
   };
 
   const current = requests[0];

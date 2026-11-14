@@ -85,7 +85,8 @@ pub fn list_transfers(
             created_at: t.started_at,
             finished_at: t.finished_at,
             path: t.path.map(|p| p.to_string_lossy().into_owned()),
-            error: t.error,
+            // Rows saved before errors were described still hold raw text
+            error: t.error.as_deref().map(tovi_core::errors::describe_text),
         })
         .collect())
 }
@@ -97,10 +98,10 @@ fn history_file(node: &Node, id: &str) -> CommandResult<std::path::PathBuf> {
         .map_err(message)?
         .into_iter()
         .find(|t| transfer_id_hex(&t.id) == id)
-        .ok_or("That transfer is no longer in the history")?;
-    let path = record.path.ok_or("This transfer has no file on disk")?;
+        .ok_or("That transfer is no longer in the history.")?;
+    let path = record.path.ok_or("This transfer has no file on disk.")?;
     if !path.exists() {
-        return Err("The file has been moved or deleted".into());
+        return Err("That file no longer exists. It may have been moved or deleted.".into());
     }
     Ok(path)
 }
@@ -115,7 +116,10 @@ pub fn open_transfer_file(
     let path = history_file(&node, &transfer_id)?;
     app.opener()
         .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(|e| e.to_string())
+        .map_err(|e| {
+            tracing::warn!("opening {}: {e}", path.display());
+            "TOVI couldn't open that file. Try opening it from its folder.".to_string()
+        })
 }
 
 /// Show a transferred file in the file manager
@@ -126,7 +130,8 @@ pub fn reveal_transfer_file(
     transfer_id: String,
 ) -> CommandResult<()> {
     let path = history_file(&node, &transfer_id)?;
-    app.opener()
-        .reveal_item_in_dir(path)
-        .map_err(|e| e.to_string())
+    app.opener().reveal_item_in_dir(&path).map_err(|e| {
+        tracing::warn!("revealing {}: {e}", path.display());
+        "TOVI couldn't show that file in its folder.".to_string()
+    })
 }

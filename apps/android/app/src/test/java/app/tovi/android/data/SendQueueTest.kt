@@ -80,7 +80,7 @@ class SendQueueTest {
     assertEquals(
       listOf(
         ItemResult(items[0], null),
-        ItemResult(items[1], "Could not read b.txt: gone"),
+        ItemResult(items[1], "Couldn't read b.txt. It may have been moved, or TOVI can no longer open it."),
         ItemResult(items[2], null),
       ),
       batches.single(),
@@ -103,7 +103,7 @@ class SendQueueTest {
     queue.enqueue(listOf(a))
     runCurrent()
 
-    assertEquals(listOf(ItemResult(a, "Could not read a.txt: gone")), reported)
+    assertEquals(listOf(ItemResult(a, "Couldn't read a.txt. It may have been moved, or TOVI can no longer open it.")), reported)
   }
 
   @Test

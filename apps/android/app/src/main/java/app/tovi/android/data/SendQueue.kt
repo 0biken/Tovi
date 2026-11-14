@@ -114,7 +114,9 @@ class SendQueue(
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        return ItemResult(item, "Could not read ${item.fileName}: ${e.message}").also(onPrepareFailed)
+        // Android's own reason ("ENOENT", a provider's exception text) means nothing to people
+        return ItemResult(item, "Couldn't read ${item.fileName}. It may have been moved, or TOVI can no longer open it.")
+          .also(onPrepareFailed)
       }
     return try {
       send(item.deviceId, path)

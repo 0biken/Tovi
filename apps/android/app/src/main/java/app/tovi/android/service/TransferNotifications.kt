@@ -25,16 +25,21 @@ fun summaryText(batch: List<ItemResult>): SummaryText {
   if (batch.isEmpty()) return SummaryText("Nothing was sent", null)
   val device = batch.first().item.deviceName
   val firstFailed = batch.firstOrNull { it.error != null }
-  val title =
-    when {
-      firstFailed == null ->
-        if (batch.size == 1) "Sent ${batch[0].item.fileName} to $device" else "Sent ${batch.size} files to $device"
-      batch.size == 1 -> "Couldn't send ${firstFailed.item.fileName}: ${firstFailed.error}"
-      else ->
-        "Sent ${batch.count { it.error == null }} of ${batch.size} to $device · " +
-          "couldn't send ${firstFailed.item.fileName}: ${firstFailed.error}"
-    }
-  return SummaryText(title, null)
+  // Errors are full sentences from the core, so the reason goes in the body
+  // and the title stays short enough to read at a glance
+  return when {
+    firstFailed == null ->
+      SummaryText(
+        if (batch.size == 1) "Sent ${batch[0].item.fileName} to $device" else "Sent ${batch.size} files to $device",
+        null,
+      )
+    batch.size == 1 -> SummaryText("Couldn't send ${firstFailed.item.fileName}", firstFailed.error)
+    else ->
+      SummaryText(
+        "Sent ${batch.count { it.error == null }} of ${batch.size} to $device",
+        "Couldn't send ${firstFailed.item.fileName}. ${firstFailed.error}",
+      )
+  }
 }
 
 /**

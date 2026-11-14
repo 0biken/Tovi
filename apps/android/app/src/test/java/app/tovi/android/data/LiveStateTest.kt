@@ -76,7 +76,10 @@ class LiveStateTest {
     assertEquals("Paired with MacBook", reactionTo(NodeEvent.Paired("x", "MacBook", "macos")).notice)
 
     assertEquals("Received video.mp4", reactionTo(finished(TransferOutcome.Completed("/x", 1u, 0u))).notice)
-    assertEquals("video.mp4 failed: declined", reactionTo(finished(TransferOutcome.Failed("declined"))).notice)
+    assertEquals(
+      "Couldn't receive video.mp4. You declined this file.",
+      reactionTo(finished(TransferOutcome.Failed("You declined this file."))).notice,
+    )
     // The sendFile call reports its own failure
     val sendFailed = reactionTo(finished(TransferOutcome.Failed("declined"), Direction.SENT))
     assertNull(sendFailed.notice)

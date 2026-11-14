@@ -126,7 +126,8 @@ impl TransferRecord {
             created_at: t.started_at,
             finished_at: t.finished_at,
             path: t.path.map(|p| p.to_string_lossy().into_owned()),
-            error: t.error,
+            // Rows saved before errors were described still hold raw text
+            error: t.error.as_deref().map(tovi_core::errors::describe_text),
         }
     }
 }
