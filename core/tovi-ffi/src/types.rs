@@ -15,6 +15,9 @@ pub struct NodeConfig {
     pub default_receive_dir: String,
     /// Where to listen, e.g. "127.0.0.1:0"; None for the default port on all interfaces
     pub listen: Option<String>,
+    /// Find paired devices on the local network after their address changes (mDNS)
+    #[uniffi(default = false)]
+    pub discovery: bool,
 }
 
 /// This device's identity
@@ -123,7 +126,8 @@ impl TransferRecord {
             created_at: t.started_at,
             finished_at: t.finished_at,
             path: t.path.map(|p| p.to_string_lossy().into_owned()),
-            error: t.error,
+            // Rows saved before errors were described still hold raw text
+            error: t.error.as_deref().map(tovi_core::errors::describe_text),
         }
     }
 }

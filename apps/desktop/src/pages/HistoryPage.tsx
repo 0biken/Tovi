@@ -1,25 +1,35 @@
 import { useCallback, useEffect, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
+import { ArrowDownLeft, ArrowUpRight, FolderOpen, History, RotateCcw, Search } from "lucide-react";
 import { api, subscribe, TransferRecord } from "../api";
-import { formatBytes } from "../format";
+import { formatBytes, formatClock } from "../format";
 import ActiveTransferList from "../components/ActiveTransferList";
+import { Button, EmptyState, ErrorNote, GroupLabel, IconButton, IconTile, PageHeader, stagger } from "../components/ui";
 import { useActiveTransferIds } from "../useActiveTransfers";
-
-const STATUS_ICON: Record<TransferRecord["status"], string> = {
-  completed: "✅",
-  failed: "❌",
-  in_progress: "⏳",
-};
 
 /** File types Windows runs when opened */
 const RUNNABLE = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|reg|cpl|jar)$/i;
 
+/** Group by calendar day: Today, Yesterday, then the date */
 function groupByDate(records: TransferRecord[]): [string, TransferRecord[]][] {
   const groups = new Map<string, TransferRecord[]>();
-  const now = Date.now() / 1000;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const day = 86_400_000;
   for (const r of records) {
-    const diff = now - r.created_at;
-    const label = diff < 86400 ? "Today" : diff < 172800 ? "Yesterday" : "Earlier";
+    const date = new Date(r.created_at * 1000);
+    const start = new Date(date).setHours(0, 0, 0, 0);
+    const label =
+      start === today.getTime()
+        ? "Today"
+        : start === today.getTime() - day
+          ? "Yesterday"
+          : date.toLocaleDateString(undefined, {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
+            });
     groups.set(label, [...(groups.get(label) ?? []), r]);
   }
   return [...groups.entries()];
@@ -91,86 +101,112 @@ export default function HistoryPage() {
       !activeIds.has(r.id) &&
       (q === "" || r.file_name.toLowerCase().includes(q) || r.device_name.toLowerCase().includes(q)),
   );
+  let row = 0;
 
   return (
     <div>
-      <h1 className="mb-6 text-xl font-semibold">Transfer History</h1>
-      {error && <p className="mb-4 text-sm text-red-400">{error}</p>}
+      <PageHeader
+        title="History"
+        description="Everything sent and received on this computer."
+        actions={
+          records.length > 0 && (
+            <div className="relative w-64">
+              <Search
+                size={15}
+                strokeWidth={2}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search files or devices"
+                aria-label="Search history"
+                className="h-9 w-full rounded-[10px] bg-white/[0.04] pl-9 pr-3 text-[13.5px] text-slate-100 ring-1 ring-inset ring-white/[0.08] transition-shadow duration-150 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-tovi-blue/70"
+              />
+            </div>
+          )
+        }
+      />
+      {error && <ErrorNote>{error}</ErrorNote>}
 
       <ActiveTransferList variant="card" />
 
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search by file or device"
-        className="mb-6 w-full rounded-lg border border-tovi-border bg-tovi-panel px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-tovi-blue focus:outline-none"
-      />
-
-      {loading ? (
-        <p className="text-slate-400">Loading…</p>
-      ) : visible.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 pt-20 text-slate-400">
-          <span className="text-5xl">📋</span>
-          <p>
-            {q !== "" ? "No matches" : activeIds.size > 0 ? "Nothing finished yet" : "No transfers yet"}
-          </p>
-        </div>
+      {loading ? null : visible.length === 0 ? (
+        <EmptyState
+          icon={q !== "" ? Search : History}
+          title={q !== "" ? "No matches" : activeIds.size > 0 ? "Nothing finished yet" : "No transfers yet"}
+          description={
+            q !== ""
+              ? `Nothing in your history matches "${query.trim()}".`
+              : "Files you send and receive will be listed here."
+          }
+        />
       ) : (
         groupByDate(visible).map(([label, items]) => (
-          <section key={label} className="mb-6">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {label}
-            </h2>
-            <ul className="space-y-2">
-              {items.map((r) => (
-                <li
-                  key={r.id}
-                  className="flex items-center gap-4 rounded-xl border border-tovi-border bg-tovi-panel px-5 py-3"
-                >
-                  <span className="text-xl" title={r.status.replace("_", " ")}>
-                    {STATUS_ICON[r.status]}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-100">{r.file_name}</p>
-                    <p className="text-sm text-slate-400">
-                      {r.direction === "sent" ? "↑ To" : "↓ From"} {r.device_name} ·{" "}
-                      {formatBytes(r.file_size)}
-                      {r.status === "in_progress" ? " · unfinished" : ""}
-                    </p>
-                    {r.status === "failed" && r.error && (
-                      <p className="truncate text-xs text-red-400" title={r.error}>
-                        {r.error}
+          <section key={label} className="mb-8">
+            <GroupLabel>{label}</GroupLabel>
+            <ul className="panel divide-y divide-white/[0.05] overflow-hidden">
+              {items.map((r) => {
+                const sent = r.direction === "sent";
+                return (
+                  <li
+                    key={r.id}
+                    style={stagger(row++)}
+                    className="enter flex items-center gap-4 px-5 py-3.5 transition-colors duration-150 hover:bg-white/[0.025]"
+                  >
+                    <IconTile
+                      icon={sent ? ArrowUpRight : ArrowDownLeft}
+                      size={34}
+                      tone={r.status === "failed" ? "red" : r.status === "in_progress" ? "amber" : "neutral"}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="selectable flex items-center gap-2 font-medium text-slate-100">
+                        <span className="truncate">{r.file_name}</span>
+                        {/* Only the unusual states are marked; completed is the norm */}
+                        {r.status === "failed" && (
+                          <span className="shrink-0 rounded-md bg-red-500/10 px-1.5 py-px text-[11.5px] font-medium text-red-300 ring-1 ring-inset ring-red-400/20">
+                            Failed
+                          </span>
+                        )}
+                        {r.status === "in_progress" && (
+                          <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-px text-[11.5px] font-medium text-amber-300 ring-1 ring-inset ring-amber-400/20">
+                            Unfinished
+                          </span>
+                        )}
                       </p>
-                    )}
-                  </div>
-                  {r.status === "completed" && r.path && (
-                    <div className="flex shrink-0 gap-2">
-                      <button
-                        onClick={() => openFile(r, false)}
-                        className="rounded-lg bg-tovi-blue px-3 py-1 text-xs text-white hover:bg-blue-500"
-                      >
-                        Open
-                      </button>
-                      <button
-                        onClick={() => openFile(r, true)}
-                        className="rounded-lg border border-tovi-border px-3 py-1 text-xs text-slate-200 hover:bg-tovi-border"
-                      >
-                        Show in folder
-                      </button>
+                      <p className="mt-0.5 truncate text-[13px] tabular-nums text-slate-500">
+                        {sent ? "To" : "From"} {r.device_name} · {formatBytes(r.file_size)} · {formatClock(r.created_at)}
+                      </p>
+                      {r.status === "failed" && r.error && (
+                        <p className="selectable mt-0.5 truncate text-[12.5px] text-red-300/80" title={r.error}>
+                          {r.error}
+                        </p>
+                      )}
                     </div>
-                  )}
-                  {r.direction === "sent" && r.status !== "completed" && r.path && (
-                    <button
-                      onClick={() => retry(r)}
-                      disabled={retrying !== null}
-                      className="shrink-0 rounded-lg bg-tovi-blue px-3 py-1 text-xs text-white hover:bg-blue-500 disabled:opacity-50"
-                    >
-                      {retrying === r.id ? "Sending…" : r.status === "failed" ? "Retry" : "Resume"}
-                    </button>
-                  )}
-                </li>
-              ))}
+                    {r.status === "completed" && r.path && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        <IconButton icon={FolderOpen} label="Show in folder" onClick={() => openFile(r, true)} />
+                        <Button size="sm" onClick={() => openFile(r, false)}>
+                          Open
+                        </Button>
+                      </div>
+                    )}
+                    {sent && r.status !== "completed" && r.path && (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        icon={RotateCcw}
+                        onClick={() => retry(r)}
+                        disabled={retrying !== null}
+                      >
+                        {retrying === r.id ? "Sending…" : r.status === "failed" ? "Retry" : "Resume"}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))

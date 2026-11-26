@@ -456,11 +456,11 @@ impl Node {
         let conn = match inner.connect_device(&device).await {
             Ok(conn) => conn,
             Err(e) => {
-                let error = format!("{e:#}");
+                // The event is for people; the returned error keeps its full chain
                 finish(TransferOutcome::Interrupted {
-                    error: error.clone(),
+                    error: crate::errors::describe(&e),
                 });
-                bail!(error);
+                return Err(e);
             }
         };
         inner.store.touch_device(&device.id)?;
@@ -478,7 +478,7 @@ impl Node {
             |e| {
                 inner.emit(Event::TransferReconnecting {
                     transfer_id: id,
-                    error: format!("{e:#}"),
+                    error: crate::errors::describe(e),
                 })
             },
         )
@@ -508,14 +508,16 @@ impl Node {
             // A lost connection can resume later; anything else ends the transfer
             Err(e) if e.downcast_ref::<ConnectionLost>().is_some() => {
                 finish(TransferOutcome::Interrupted {
-                    error: format!("{e:#}"),
+                    error: crate::errors::describe(&e),
                 });
                 Err(e)
             }
             Err(e) => {
-                inner.store.record_transfer_failed(&id, &format!("{e:#}"))?;
+                inner
+                    .store
+                    .record_transfer_failed(&id, &crate::errors::describe(&e))?;
                 finish(TransferOutcome::Failed {
-                    error: format!("{e:#}"),
+                    error: crate::errors::describe(&e),
                 });
                 Err(e)
             }
@@ -698,7 +700,7 @@ async fn handle_connection(inner: Arc<Inner>, conn: PeerConnection) {
                     conn.refuse();
                     inner.emit(Event::PairingFailed {
                         device_id: *conn.peer_id(),
-                        error: format!("{e:#}"),
+                        error: crate::errors::describe(&e),
                     });
                     return;
                 }
@@ -790,7 +792,7 @@ async fn receive_one(inner: &Arc<Inner>, conn: &PeerConnection, device: &Trusted
                 tracing::warn!("receive from {} failed: {e:#}", device.name);
                 return !conn.is_closed();
             };
-            let error = format!("{e:#}");
+            let error = crate::errors::describe(&e);
             let outcome = if conn.is_closed() {
                 TransferOutcome::Interrupted { error }
             } else {

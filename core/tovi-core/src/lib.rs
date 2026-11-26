@@ -1,4 +1,5 @@
 pub mod discovery;
+pub mod errors;
 pub mod identity;
 pub mod node;
 pub mod pairing;

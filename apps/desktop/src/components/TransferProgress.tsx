@@ -15,21 +15,24 @@ export default function TransferProgress({ done, total, speed, reconnecting }: P
   return (
     <div className="w-full">
       <div
-        className="h-2 w-full overflow-hidden rounded-full bg-slate-700"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(percent)}
       >
+        {/* Full width, slid in from the left and clipped by the track: progress moves on the
+            compositor, not through layout, and the rounded end keeps its shape.
+            Linear, because progress is constant motion */}
         <div
-          className={`h-full rounded-full transition-all duration-300 ${
-            reconnecting ? "bg-amber-400" : "bg-tovi-blue"
+          className={`h-full w-full rounded-full bg-gradient-to-r transition-transform duration-200 ease-linear motion-reduce:transition-none ${
+            reconnecting ? "from-amber-500 to-amber-300" : "from-blue-500 to-sky-400"
           }`}
-          style={{ width: `${percent}%` }}
+          style={{ transform: `translateX(${percent - 100}%)` }}
         />
       </div>
-      <p className="mt-1 flex justify-between text-xs text-slate-400">
-        <span>
+      <p className="mt-2 flex justify-between gap-4 text-[12.5px] tabular-nums text-slate-400">
+        <span className={reconnecting ? "text-amber-300" : ""}>
           {reconnecting
             ? "Connection lost. Reconnecting…"
             : total > 0
@@ -37,7 +40,7 @@ export default function TransferProgress({ done, total, speed, reconnecting }: P
               : "Connecting…"}
         </span>
         {!reconnecting && speed > 0 && (
-          <span>
+          <span className="text-slate-500">
             {formatSpeed(speed)}
             {eta !== null ? ` · ${formatDuration(eta)} left` : ""}
           </span>

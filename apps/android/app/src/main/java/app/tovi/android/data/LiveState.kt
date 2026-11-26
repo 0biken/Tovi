@@ -99,7 +99,7 @@ fun LiveState.after(event: NodeEvent): LiveState =
 fun reactionTo(event: NodeEvent): Reaction =
   when (event) {
     is NodeEvent.Paired -> Reaction(reloadDevices = true, notice = "Paired with ${event.deviceName}")
-    is NodeEvent.PairingFailed -> Reaction(notice = "Pairing with ${event.shortId} failed: ${event.error}")
+    is NodeEvent.PairingFailed -> Reaction(notice = "Pairing with ${event.shortId} failed. ${event.error}")
     is NodeEvent.DevicesChanged -> Reaction(reloadDevices = true)
     is NodeEvent.TransferStarted -> Reaction(reloadHistory = true)
     is NodeEvent.TransferFinished ->
@@ -111,9 +111,9 @@ fun reactionTo(event: NodeEvent): Reaction =
               if (event.direction == Direction.RECEIVED) "Received ${event.fileName}" else "Sent ${event.fileName}"
             // A failed send is reported by the sendFile call that started it
             is TransferOutcome.Failed ->
-              if (event.direction == Direction.RECEIVED) "${event.fileName} failed: ${outcome.error}" else null
+              if (event.direction == Direction.RECEIVED) "Couldn't receive ${event.fileName}. ${outcome.error}" else null
             is TransferOutcome.Interrupted ->
-              if (event.direction == Direction.RECEIVED) "${event.fileName} was interrupted: ${outcome.error}" else null
+              if (event.direction == Direction.RECEIVED) "Receiving ${event.fileName} was interrupted. It will pick up where it left off when sent again." else null
           },
       )
     is NodeEvent.Lagged -> Reaction(reloadDevices = true, reloadHistory = true)

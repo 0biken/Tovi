@@ -14,6 +14,14 @@ class FormatTest {
   }
 
   @Test
+  fun durationMatchesTheDesktopApp() {
+    assertEquals("1 s", formatDuration(0.2))
+    assertEquals("45 s", formatDuration(45.0))
+    assertEquals("3 min", formatDuration(170.0))
+    assertEquals("1 h 02 min", formatDuration(3725.0))
+  }
+
+  @Test
   fun timeAgo() {
     val now = 1_700_000_000L
     assertEquals("just now", timeAgo(now - 30, now))

@@ -1,15 +1,3 @@
-export const PLATFORM_ICONS: Record<string, string> = {
-  macos: "🍎",
-  windows: "🪟",
-  linux: "🐧",
-  android: "🤖",
-  ios: "📱",
-};
-
-export function platformIcon(platform: string) {
-  return PLATFORM_ICONS[platform] ?? "💻";
-}
-
 export function formatBytes(bytes: number) {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
   if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
@@ -38,6 +26,11 @@ export function timeAgo(unixSecs: number) {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   const days = Math.floor(s / 86400);
   return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+/** Time of day in the user's locale, e.g. "14:05" or "2:05 PM" */
+export function formatClock(unixSecs: number) {
+  return new Date(unixSecs * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
 /** First 8 characters of a device ID, as shown elsewhere in TOVI */

@@ -1,4 +1,6 @@
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import TransferProgress from "./TransferProgress";
+import { IconTile, GroupLabel, stagger } from "./ui";
 import { useActiveTransfers } from "../useActiveTransfers";
 
 /**
@@ -13,11 +15,15 @@ export default function ActiveTransferList({ variant }: { variant: "card" | "com
     return (
       <div className="space-y-3">
         {active.map((t) => (
-          <div key={t.id}>
-            <p className="mb-1 truncate text-sm text-slate-200">
-              {t.direction === "sent" ? "↑" : "↓"} {t.fileName} · {t.deviceName}
-            </p>
-            <TransferProgress done={t.done} total={t.total} speed={t.speed} reconnecting={t.reconnecting} />
+          <div key={t.id} className="flex items-center gap-3">
+            <IconTile icon={t.direction === "sent" ? ArrowUpRight : ArrowDownLeft} size={28} tone="blue" />
+            <div className="min-w-0 flex-1">
+              <p className="mb-1 truncate text-[13px] text-slate-200">
+                <span className="font-medium text-white">{t.fileName}</span>
+                <span className="text-slate-500"> · {t.direction === "sent" ? "to" : "from"} {t.deviceName}</span>
+              </p>
+              <TransferProgress done={t.done} total={t.total} speed={t.speed} reconnecting={t.reconnecting} />
+            </div>
           </div>
         ))}
       </div>
@@ -25,18 +31,19 @@ export default function ActiveTransferList({ variant }: { variant: "card" | "com
   }
 
   return (
-    <section className="mb-6">
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-        In progress
-      </h2>
-      <ul className="space-y-2">
-        {active.map((t) => (
-          <li key={t.id} className="rounded-xl border border-tovi-blue/40 bg-tovi-panel px-5 py-3">
-            <p className="truncate font-medium text-slate-100">{t.fileName}</p>
-            <p className="mb-2 text-sm text-slate-400">
-              {t.direction === "sent" ? "↑ To" : "↓ From"} {t.deviceName}
-            </p>
-            <TransferProgress done={t.done} total={t.total} speed={t.speed} reconnecting={t.reconnecting} />
+    <section className="mb-8">
+      <GroupLabel>In progress</GroupLabel>
+      <ul className="panel divide-y divide-white/[0.05] overflow-hidden">
+        {active.map((t, i) => (
+          <li key={t.id} className="enter flex items-center gap-4 px-5 py-4" style={stagger(i)}>
+            <IconTile icon={t.direction === "sent" ? ArrowUpRight : ArrowDownLeft} size={36} tone="blue" />
+            <div className="min-w-0 flex-1">
+              <p className="selectable truncate font-medium text-white">{t.fileName}</p>
+              <p className="mb-2.5 text-[13px] text-slate-500">
+                {t.direction === "sent" ? "To" : "From"} {t.deviceName}
+              </p>
+              <TransferProgress done={t.done} total={t.total} speed={t.speed} reconnecting={t.reconnecting} />
+            </div>
           </li>
         ))}
       </ul>

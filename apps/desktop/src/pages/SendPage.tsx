@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
+import { ArrowLeft, Check, CircleCheck, CircleX, FileUp, RotateCcw } from "lucide-react";
 import { api, Device, subscribe } from "../api";
-import { platformIcon } from "../format";
 import TransferProgress from "../components/TransferProgress";
+import PlatformIcon, { platformName } from "../components/PlatformIcon";
+import { Button, ErrorNote, IconTile } from "../components/ui";
 
 type State = "idle" | "drag-over" | "transferring" | "done" | "error";
+
+const RING = 2 * Math.PI * 70;
 
 export default function SendPage() {
   const { deviceId } = useParams<{ deviceId: string }>();
@@ -109,119 +113,170 @@ export default function SendPage() {
   };
 
   const percent = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+  const dragging = state === "drag-over";
 
-  if (!device && !error) {
-    return <p className="text-slate-400">Loading…</p>;
-  }
+  if (!device && !error) return null;
   if (!device) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p className="text-red-400">This device is no longer paired.</p>
-        <button onClick={() => navigate("/")} className="text-sm text-tovi-blue hover:underline">
+      <div className="enter flex flex-col items-start gap-4">
+        <ErrorNote>This device is no longer paired.</ErrorNote>
+        <Button icon={ArrowLeft} onClick={() => navigate("/")}>
           Back to devices
-        </button>
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-8">
-      <button
-        onClick={() => navigate("/")}
-        className="self-start text-sm text-slate-400 hover:text-slate-100"
-      >
-        ← Back
-      </button>
+    // Fills the window below main's padding (pt-10 + pb-12), so the drop zone takes the rest
+    <div className="flex min-h-[calc(100vh-5.5rem)] flex-col">
+      <div className="enter mb-8 flex items-center gap-4">
+        <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={() => navigate("/")} className="-ml-3">
+          Devices
+        </Button>
+      </div>
 
-      <div className="flex items-center gap-3">
-        <span className="text-3xl">{platformIcon(device.platform)}</span>
-        <div>
-          <p className="text-sm text-slate-400">Send to</p>
-          <p className="font-semibold">{device.name}</p>
+      <div className="enter mb-8 flex items-center gap-4">
+        <PlatformIcon platform={device.platform} size={52} />
+        <div className="min-w-0">
+          <p className="text-[13px] text-slate-500">Send to · {platformName(device.platform)}</p>
+          <h1 className="truncate text-[28px] font-semibold leading-tight tracking-[-0.02em] text-white">
+            {device.name}
+          </h1>
         </div>
       </div>
 
-      {(state === "idle" || state === "drag-over") && (
-        <button
-          onClick={browse}
-          className={`flex h-72 w-full max-w-lg flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed transition-all ${
-            state === "drag-over"
-              ? "border-tovi-blue bg-blue-950/40 scale-[1.02]"
-              : "border-tovi-border bg-tovi-panel hover:border-tovi-blue"
-          }`}
-        >
-          <span className="text-5xl">{state === "drag-over" ? "📂" : "📁"}</span>
-          <span className="text-lg font-medium text-slate-200">
-            {state === "drag-over" ? "Release to send" : "Drop files here"}
-          </span>
-          <span className="text-sm text-slate-400">or click to browse</span>
-        </button>
-      )}
-
-      {state === "transferring" && (
-        <div className="flex flex-col items-center gap-4">
-          <svg className="h-32 w-32 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="40" stroke="#334155" strokeWidth="10" fill="none" />
-            <circle
-              cx="50"
-              cy="50"
-              r="40"
-              stroke="#3B82F6"
-              strokeWidth="10"
-              fill="none"
-              strokeDasharray={`${2 * Math.PI * 40}`}
-              strokeDashoffset={`${2 * Math.PI * 40 * (1 - percent / 100)}`}
-              strokeLinecap="round"
-              className="transition-all duration-300"
-            />
-          </svg>
-          <p className="text-3xl font-bold" aria-live="polite">
-            {percent}%
-          </p>
-          <p className="max-w-sm truncate text-sm text-slate-300">
-            {fileName}
-            {queue.count > 1 ? ` (${queue.index} of ${queue.count})` : ""}
-          </p>
-          <div className="w-80">
-            <TransferProgress
-              done={progress.done}
-              total={progress.total}
-              speed={progress.speed}
-              reconnecting={reconnecting}
-            />
-          </div>
-        </div>
-      )}
-
-      {state === "done" && (
-        <div className="flex flex-col items-center gap-4">
-          <span className="text-6xl">✅</span>
-          <p className="text-xl font-semibold text-green-400">
-            {sent.length === 1 ? "File delivered" : `${sent.length} files delivered`}
-          </p>
-          <p className="text-sm text-slate-400">Verified by {device.name}</p>
-          <button onClick={() => setState("idle")} className="text-sm text-tovi-blue hover:underline">
-            Send more
-          </button>
-        </div>
-      )}
-
-      {state === "error" && (
-        <div className="flex max-w-lg flex-col items-center gap-4 text-center">
-          <span className="text-6xl">❌</span>
-          <p className="text-xl font-semibold text-red-400">Transfer failed</p>
-          {sent.length > 0 && (
-            <p className="text-sm text-slate-400">Delivered before the failure: {sent.join(", ")}</p>
-          )}
-          <p className="text-sm text-slate-400">{error}</p>
+      {/* Each state remounts with a short blur-in, so swaps read as one change */}
+      <div key={state === "drag-over" ? "idle" : state} className="swap-in flex flex-1 flex-col">
+        {(state === "idle" || dragging) && (
           <button
-            onClick={() => setState("idle")}
-            className="rounded-lg bg-tovi-blue px-6 py-2 text-sm text-white hover:bg-blue-500"
+            onClick={browse}
+            className={`group relative flex min-h-[300px] flex-1 flex-col items-center justify-center gap-5 rounded-[24px] text-center transition-[transform,background-color] duration-200 ease-out-strong active:scale-[0.995] motion-reduce:transition-colors ${
+              dragging ? "scale-[1.01] bg-blue-500/[0.07]" : "bg-white/[0.02] hover:bg-white/[0.035]"
+            }`}
           >
-            Try again
+            {/* Dashed outline drawn in SVG so it can march while files hover */}
+            <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+              <rect
+                x="0.75"
+                y="0.75"
+                style={{ width: "calc(100% - 1.5px)", height: "calc(100% - 1.5px)" }}
+                rx="23.25"
+                fill="none"
+                strokeWidth="1.5"
+                strokeDasharray="8 6"
+                className={`transition-[stroke] duration-200 ${
+                  dragging ? "marching stroke-blue-400" : "stroke-white/[0.14] group-hover:stroke-white/[0.24]"
+                }`}
+              />
+            </svg>
+            <span className="absolute inset-x-16 top-0 h-40 bg-[radial-gradient(closest-side,rgba(59,130,246,0.14),transparent)]" />
+            <span
+              className={`transition-transform duration-300 ease-out-strong ${dragging ? "-translate-y-1 scale-110" : ""}`}
+            >
+              <IconTile icon={FileUp} size={60} tone="blue" />
+            </span>
+            <span>
+              <span className="block text-[18px] font-medium text-white">
+                {dragging ? "Release to send" : "Drop files here"}
+              </span>
+              <span className="mt-1 block text-[14px] text-slate-500">
+                {dragging ? `They go straight to ${device.name}` : "or click to choose from your computer"}
+              </span>
+            </span>
           </button>
-        </div>
-      )}
+        )}
+
+        {state === "transferring" && (
+          <div className="panel flex flex-1 flex-col items-center justify-center gap-7 px-10 py-12">
+            <div className="relative h-40 w-40">
+              <svg className="h-full w-full -rotate-90" viewBox="0 0 160 160" aria-hidden="true">
+                <defs>
+                  <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#60A5FA" />
+                    <stop offset="100%" stopColor="#38BDF8" />
+                  </linearGradient>
+                </defs>
+                <circle cx="80" cy="80" r="70" stroke="rgba(255,255,255,0.06)" strokeWidth="8" fill="none" />
+                <circle
+                  cx="80"
+                  cy="80"
+                  r="70"
+                  stroke={reconnecting ? "#FBBF24" : "url(#ring)"}
+                  strokeWidth="8"
+                  fill="none"
+                  strokeDasharray={RING}
+                  strokeDashoffset={RING * (1 - percent / 100)}
+                  strokeLinecap="round"
+                  className="transition-[stroke-dashoffset] duration-200 ease-linear motion-reduce:transition-none"
+                />
+              </svg>
+              <p
+                className="absolute inset-0 flex items-center justify-center text-[34px] font-semibold tabular-nums tracking-[-0.02em] text-white"
+                aria-live="polite"
+              >
+                {percent}
+                <span className="ml-0.5 text-[18px] font-medium text-slate-500">%</span>
+              </p>
+            </div>
+            <div className="w-full max-w-md text-center">
+              <p className="selectable truncate text-[15px] font-medium text-white">{fileName}</p>
+              <p className="mt-1 text-[13px] text-slate-500">
+                {queue.count > 1 ? `File ${queue.index} of ${queue.count}` : "Sending"}
+              </p>
+              <div className="mt-5 text-left">
+                <TransferProgress
+                  done={progress.done}
+                  total={progress.total}
+                  speed={progress.speed}
+                  reconnecting={reconnecting}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {state === "done" && (
+          <div className="panel flex flex-1 flex-col items-center justify-center gap-2 px-10 py-12 text-center">
+            <div className="mb-4">
+              <IconTile icon={CircleCheck} size={64} tone="green" />
+            </div>
+            <p className="text-[22px] font-semibold tracking-[-0.01em] text-white">
+              {sent.length === 1 ? "File delivered" : `${sent.length} files delivered`}
+            </p>
+            <p className="flex items-center gap-1.5 text-[14px] text-slate-400">
+              <Check size={15} strokeWidth={2.25} className="text-emerald-400" aria-hidden="true" />
+              Verified by {device.name}
+            </p>
+            <div className="mt-6 flex gap-2.5">
+              <Button onClick={() => navigate("/")}>Done</Button>
+              <Button variant="primary" icon={FileUp} onClick={() => setState("idle")}>
+                Send more
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {state === "error" && (
+          <div className="panel flex flex-1 flex-col items-center justify-center gap-2 px-10 py-12 text-center">
+            <div className="mb-4">
+              <IconTile icon={CircleX} size={64} tone="red" />
+            </div>
+            <p className="text-[22px] font-semibold tracking-[-0.01em] text-white">Transfer failed</p>
+            <p className="selectable max-w-md text-[14px] text-slate-400">{error}</p>
+            {sent.length > 0 && (
+              <p className="selectable max-w-md text-[13px] text-slate-500">
+                Delivered before the failure: {sent.join(", ")}
+              </p>
+            )}
+            <div className="mt-6">
+              <Button variant="primary" icon={RotateCcw} onClick={() => setState("idle")}>
+                Try again
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

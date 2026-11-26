@@ -1,5 +1,6 @@
 /// Errors as Kotlin sees them: a `ToviException` subclass whose `message`
-/// is meant to be shown to the user. Flat, so Kotlin gets the plain message
+/// is meant to be shown to the user: one plain sentence from
+/// `tovi_core::errors`, with the full chain in the log. Flat, so Kotlin gets the plain message
 /// rather than a field dump.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 #[uniffi(flat_error)]
@@ -23,7 +24,7 @@ impl ToviError {
 impl From<anyhow::Error> for ToviError {
     fn from(e: anyhow::Error) -> Self {
         Self::Failed {
-            message: format!("{e:#}"),
+            message: tovi_core::errors::describe(&e),
         }
     }
 }
